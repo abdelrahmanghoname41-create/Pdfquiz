@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صانع الاختبارات والـ PDF</title>
+    <!-- استدعاء مكتبة تحويل HTML إلى PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        .quiz-container {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        .question-block {
+            background: #fff;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+        .q-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #007bff;
+        }
+        .input-group {
+            margin-bottom: 10px;
+        }
+        .input-group input[type="text"] {
+            width: 70%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .input-group input[type="radio"] {
+            margin-right: 10px;
+            transform: scale(1.2);
+            cursor: pointer;
+        }
+        .btn-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-add { background-color: #28a745; color: white; }
+        .btn-add:hover { background-color: #218838; }
+        .btn-pdf { background-color: #dc3545; color: white; }
+        .btn-pdf:hover { background-color: #c82333; }
+        
+        /* تنسيق الشكل النهائي للـ PDF */
+        #pdf-content {
+            padding: 20px;
+            background: white;
+        }
+        .pdf-question {
+            margin-bottom: 20px;
+            page-break-inside: avoid;
+        }
+        .pdf-option {
+            margin-right: 20px;
+            padding: 5px;
+        }
+        .correct-ans {
+            color: #28a745;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <h2>أداة إنشاء الاختبارات وتحميلها PDF</h2>
+    <hr>
+    
+    <!-- المكان الذي تظهر فيه الأسئلة أثناء الكتابة -->
+    <div id="questions-wrapper">
+        <!-- سيتم توليد السؤال الأول تلقائياً عبر الجافاسكريبت -->
+    </div>
+
+    <div class="btn-container">
+        <button type="button" class="btn-add" onclick="addQuestion()">➕ إضافة سؤال جديد</button>
+        <button type="button" class="btn-pdf" onclick="generatePDF()">📥 تحميل ملف PDF</button>
+    </div>
+</div>
+
+<!-- حاوية مخفية تُستخدم فقط لتجهيز شكل الـ PDF وتصديره -->
+<div id="pdf-content" style="display: none;">
+    <h1 style="text-align: center; margin-bottom: 30px;">ملف الأسئلة والاختبارات</h1>
+    <div id="pdf-questions-list"></div>
+</div>
+
+<script>
+    let questionCount = 0;
+
+    // دالة لإضافة سؤال جديد في الواجهة
+    function addQuestion() {
+        questionCount++;
+        const wrapper = document.getElementById('questions-wrapper');
+        
+        const qBlock = document.createElement('div');
+        qBlock.className = 'question-block';
+        qBlock.id = `q-block-${questionCount}`;
+        
+        qBlock.innerHTML = `
+            <div class="q-title">السؤال رقم (${questionCount}):</div>
+            <div class="input-group">
+                <input type="text" class="q-text" placeholder="اكتب نص السؤال هنا..." style="width: 100%; margin-bottom: 10px;">
+            </div>
+            <div class="input-group">
+                <input type="text" class="opt-1" placeholder="الاختيار الأول">
+                <label><input type="radio" name="correct-${questionCount}" value="1"> الإجابة الصحيحة</label>
+            </div>
+            <div class="input-group">
+                <input type="text" class="opt-2" placeholder="الاختيار الثاني">
+                <label><input type="radio" name="correct-${questionCount}" value="2"> الإجابة الصحيحة</label>
+            </div>
+            <div class="input-group">
+                <input type="text" class="opt-3" placeholder="الاختيار الثالث">
+                <label><input type="radio" name="correct-${questionCount}" value="3"> الإجابة الصحيحة</label>
+            </div>
+            <div class="input-group">
+                <input type="text" class="opt-4" placeholder="الاختيار الرابع">
+                <label><input type="radio" name="correct-${questionCount}" value="4"> الإجابة الصحيحة</label>
+            </div>
+        `;
+        
+        wrapper.appendChild(qBlock);
+    }
+
+    // دالة تجميع البيانات وتحويلها لـ PDF
+    function generatePDF() {
+        const pdfList = document.getElementById('pdf-questions-list');
+        pdfList.innerHTML = ''; // تفريغ المحتوى القديم للـ PDF
+        
+        let hasData = false;
+
+        // المرور على كل البلوكات المضافة
+        for (let i = 1; i <= questionCount; i++) {
+            const block = document.getElementById(`q-block-${i}`);
+            if (!block) continue;
+            
+            const qText = block.querySelector('.q-text').value.trim();
+            const opt1 = block.querySelector('.opt-1').value.trim();
+            const opt2 = block.querySelector('.opt-2').value.trim();
+            const opt3 = block.querySelector('.opt-3').value.trim();
+            const opt4 = block.querySelector('.opt-4').value.trim();
+            
+            // معرفة الخيار الصحيح المحدد
+            const correctRadio = block.querySelector(`input[name="correct-${i}"]:checked`);
+            const correctValue = correctRadio ? correctRadio.value : null;
+
+            if (qText === "") {
+                alert(`برجاء كتابة نص السؤال رقم ${i}`);
+                return;
+            }
+
+            hasData = true;
+
+            // بناء تصميم السؤال داخل الـ PDF
+            const pdfQuestion = document.createElement('div');
+            pdfQuestion.className = 'pdf-question';
+            
+            pdfQuestion.innerHTML = `
+                <h3>س${i}: ${qText}</h3>
+                <div class="pdf-option ${correctValue === '1' ? 'correct-ans' : ''}"> أ) ${opt1} ${correctValue === '1' ? '✔ (الإجابة الصحيحة)' : ''}</div>
+                <div class="pdf-option ${correctValue === '2' ? 'correct-ans' : ''}"> ب) ${opt2} ${correctValue === '2' ? '✔ (الإجابة الصحيحة)' : ''}</div>
+                <div class="pdf-option ${correctValue === '3' ? 'correct-ans' : ''}"> ج) ${opt3} ${correctValue === '3' ? '✔ (الإجابة الصحيحة)' : ''}</div>
+                <div class="pdf-option ${correctValue === '4' ? 'correct-ans' : ''}"> د) ${opt4} ${correctValue === '4' ? '✔ (الإجابة الصحيحة)' : ''}</div>
+                <hr style="border: 0.5px dashed #ccc; margin-top: 15px;">
+            `;
+            
+            pdfList.appendChild(pdfQuestion);
+        }
+
+        if (!hasData) {
+            alert("قم بإضافة أسئلة أولاً قبل طباعة الـ PDF!");
+            return;
+        }
+
+        // إظهار المحتوى مؤقتاً للمكتبة ثم تفعيل التحميل
+        const element = document.getElementById('pdf-content');
+        element.style.display = 'block';
+
+        const opt = {
+            margin:       10,
+            filename:     'Quiz_Questions.pdf',
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        // تشغيل مكتبة html2pdf
+        html2pdf().set(opt).from(element).save().then(() => {
+            element.style.display = 'none'; // إعادة إخفائه بعد التحميل
+        });
+    }
+
+    // توليد السؤال الأول تلقائياً عند فتح الصفحة
+    window.onload = function() {
+        addQuestion();
+    };
+</script>
+
+</body>
+</html>
